@@ -72,6 +72,9 @@ Partial Class MainForm
 
         ' Config de la LIBRERÍA (luces, sombras, ajustes de render). Vive en el config.json de ESTE exe,
         ' así que no comparte estado con Wardrobe Manager ni con NPC Manager.
+        ' S5 F4.6 (D-S5-3, P-1) and rev-98: a loose NIF - the checkbox "Render hidden segments" of the loose view class starts ON in every
+        ' app (Config_App.LooseViewDefault: everything drawn, with the notice of what the game hides); the user's choice persists (P-S5-9).
+        ' Nif Explorer declares no DefaultDrawHiddenSegments: it has no composite view.
         Try
             Config_App.LoadConfig()
         Catch
@@ -637,10 +640,20 @@ Partial Class MainForm
         _nif = nif
 
         If _shapes Is Nothing OrElse _shapes.Count = 0 Then
-            LimpiarPreview("No renderable shapes")
             ' Ola 7e: a NIF whose every shape the loader leaves out (particles, unsupported shaders: NifRenderableShape.UntakenShapeSummary), each reason
-            ' with its count, as the frame notice would list them.
+            ' with its count, as the frame notice lists them. S5 X16: the preview loads it all the same (its source NIF), and its frame carries
+            ' that notice; a NIF with no shape at all (nothing left out either) clears the preview.
             Dim fuera = NifRenderableShape.UntakenShapeSummary(nif)
+            If Not NifRenderableShape.LeavesShapesOut({nif}) Then
+                LimpiarPreview("No renderable shapes")
+            Else
+                Try
+                    _preview.RenderShapes(_shapes, Nothing, {nif})
+                Catch ex As Exception
+                    MostrarEstado($"Render failed: {ex.Message}", Tema.ColRojo)
+                    Return
+                End Try
+            End If
             Dim noTomadas = If(fuera = "", "", " · not drawn by the preview: " & fuera)
             MostrarEstado($"{Etiqueta(juegoNif)} · {Path.GetFileName(rel)} · no renderable shapes" & noTomadas & aviso, Tema.ColAlerta)
             Return
@@ -695,7 +708,7 @@ Partial Class MainForm
         ' Los vértices crudos dejan el cuerpo ENTERO bajo el piso. La librería ya hace lo correcto: no hay
         ' que ayudarla.
         Try
-            _preview.RenderShapes(_shapes)
+            _preview.RenderShapes(_shapes, Nothing, {nif})
         Catch ex As Exception
             MostrarEstado($"Render failed: {ex.Message}", Tema.ColRojo)
             Return
@@ -774,7 +787,8 @@ Partial Class MainForm
     ''' pestañas (luces/sombras y render), así que las luces y los ajustes son exactamente los del resto
     ''' del stack. Un solo botón porque es un solo diálogo.</summary>
     Private Sub AbrirDialogoRig()
-        Using dlg As New LightRigForm With {.AllowHiddenSegments = True}
+        ' rev-98: Nif Explorer's view is a loose piece: the dialog's box is the loose class's.
+        Using dlg As New LightRigForm(HiddenSegmentsView.Loose)
             AddHandler dlg.LightsChanged, AddressOf OnLucesCambiadas
             AddHandler dlg.RenderSettingsChanged, AddressOf OnRenderCambiado
             Try
@@ -797,9 +811,10 @@ Partial Class MainForm
     Private Sub OnRenderCambiado()
         If _preview Is Nothing OrElse _preview.IsDisposed Then Return
         _preview.ApplyRenderSettingsFromConfig()
-        If _shapes IsNot Nothing AndAlso _shapes.Count > 0 Then
+        ' S5 X16: also a NIF whose every shape the loader leaves out (its frame carries the notice).
+        If _shapes IsNot Nothing AndAlso (_shapes.Count > 0 OrElse (_nif IsNot Nothing AndAlso NifRenderableShape.LeavesShapesOut({_nif}))) Then
             Try
-                _preview.RenderShapes(_shapes)
+                _preview.RenderShapes(_shapes, Nothing, If(_nif Is Nothing, Nothing, {_nif}))
             Catch
             End Try
         End If
