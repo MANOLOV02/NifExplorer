@@ -789,6 +789,8 @@ Partial Class MainForm
     Private Sub AbrirDialogoRig()
         ' rev-98: Nif Explorer's view is a loose piece: the dialog's box is the loose class's.
         Using dlg As New LightRigForm(HiddenSegmentsView.Loose)
+            ' shadows v3 §10.5 #8: the active view's size, for the memory notice's line of the visibility target (and Skyrim SE's AO intermediate)
+            If _preview IsNot Nothing Then dlg.ActiveViewSize = _preview.ClientSize
             AddHandler dlg.LightsChanged, AddressOf OnLucesCambiadas
             AddHandler dlg.RenderSettingsChanged, AddressOf OnRenderCambiado
             Try
