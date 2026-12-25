@@ -125,15 +125,7 @@ Partial Class MainForm
         _preview.BringToFront()
         _preview.ApplyResize(True)
 
-        ' El piso/grilla sale de la misma config que el resto del stack, igual que hace WM al arrancar.
-        Try
-            _preview.Model.Floor.Enabled = Config_App.Current.Settings_RenderGrid.Enabled
-            _preview.Model.Floor.Color = Config_App.Current.RenderGridColor
-            _preview.Model.Floor.Size = Config_App.Current.Settings_RenderGrid.Size
-            _preview.Model.Floor.StepSize = Config_App.Current.Settings_RenderGrid.StepSize
-            _preview.Model.Floor.Rebuild()
-        Catch
-        End Try
+        ' El piso/grilla lo lee FloorRenderer del config en cada cuadro (un solo dueno; plan pre-S7+S7, paso PISO): no se copia aca.
 
         Try
             _preview.ApplyRenderSettingsFromConfig()
